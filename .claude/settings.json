@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pip install*)",
+      "Bash(python scripts/*)",
+      "Bash(gsutil*)",
+      "Bash(nvidia-smi*)",
+      "Bash(git*)"
+    ]
+  }
+}

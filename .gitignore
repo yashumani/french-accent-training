@@ -1,0 +1,35 @@
+# Audio data (large files — don't commit)
+raw_recordings/*.wav
+raw_recordings/*.mp3
+raw_recordings/*.flac
+raw_recordings/*.m4a
+processed_data/wavs/
+processed_data/metadata*.csv
+processed_data/dataset_info.json
+
+# Model checkpoints (very large)
+checkpoints/
+exported_model/
+*.pth
+*.pt
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Jupyter
+.ipynb_checkpoints/
