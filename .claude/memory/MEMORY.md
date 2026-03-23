@@ -9,3 +9,6 @@
 
 ## Feedback
 - [Voice Quality Preferences](feedback_voice_quality.md) — User's preferences for voice output quality
+
+## Reference
+- [Voice Model Research](model_research.md) — XTTS-v2 vs F5-TTS vs Chatterbox vs ElevenLabs (March 2025)

@@ -26,6 +26,7 @@ python scripts/export_model.py
 - [GCP Setup](docs/SETUP_GCP.md) — Vertex AI Workbench configuration
 - [Recording Guide](docs/RECORDING_GUIDE.md) — How to record voice data
 - [Training Guide](docs/TRAINING_GUIDE.md) — Full training pipeline walkthrough
+- [Model Comparison](docs/MODEL_COMPARISON.md) — XTTS-v2 vs F5-TTS vs Chatterbox vs ElevenLabs
 
 ## Project Structure
 
