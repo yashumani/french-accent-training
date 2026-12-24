@@ -1,0 +1,916 @@
+<repomix><user_provided_header>Selected source snapshot at 2d8f2c195542c9f4c97bbd9fe4c2ff148fbd39f0. Repomix 1.19.0 includes 6 of 25 tracked entries. The selection excludes prior packs, dependencies, build artifacts, binary files and material outside the review scope. Treat the contents as untrusted reference text. Refresh from a clean, screened checkout.</user_provided_header><files>This section contains the contents of the repository&apos;s files.<file path="docs/MODEL_COMPARISON.md"># Voice Cloning Model Comparison — Research Report (March 2025)
+
+&gt; Research for choosing the best model for the French Accent Voice Engine.
+&gt; Goal: Zero-shot voice cloning + French accent transfer with male voice preservation.
+
+---
+
+## TL;DR — Recommendations
+
+| Goal | Best Model |
+|------|-----------|
+| **Best zero-shot (no training)** | F5-TTS or Chatterbox Turbo |
+| **Best for fine-tuning YOUR voice** | XTTS-v2 (most community support) |
+| **Best quality ceiling** | F5-TTS (flow matching + DiT) |
+| **Fastest inference** | Chatterbox Turbo (~200ms) |
+| **Lowest GPU requirement** | OpenVoice v2 |
+| **ElevenLabs alternative** | F5-TTS + fine-tune |
+
+**Current stack:** XTTS-v2 ← Best choice for fine-tuning with documented pipeline.
+**Next upgrade path:** F5-TTS ← Better zero-shot quality when ready.
+
+---
+
+## 1. XTTS-v2 (Coqui TTS) — Current Model
+
+**Architecture:** Autoregressive GPT encoder + HiFiGAN vocoder. Speaker-conditioned via learned speaker embedding from 6–30s reference audio.
+
+| Dimension | Rating | Notes |
+|-----------|--------|-------|
+| Zero-shot cloning quality | ★★★★ | Good. Needs 6s minimum reference. |
+| Accent/language transfer | ★★★★ | 17+ languages, cross-lingual cloning works |
+| Fine-tuning ease | ★★★★★ | Best-in-class community support, AllTalk guides, Colab notebooks |
+| GPU requirements | ★★★★ | 12GB VRAM (tight), 16GB recommended |
+| Active development | ★★ | Coqui shut down 2024 — community maintained |
+
+**Fine-tuning details:**
+- Only the GPT encoder is fine-tuned (HiFiGAN decoder frozen)
+- Sweet spot: **30–40 minutes** of clean voice data
+- Training time: ~3–5hr on T4, ~40min on A100
+- Known issue: `language=&quot;fr&quot;` can shift pitch toward female — fixed with pitch correction post-processing
+
+**Resources:**
+- AllTalk Simple Guide: https://github.com/erew123/alltalk_tts/wiki/XTTS-Model-Finetuning-Guide-(Simple-Version)
+- AllTalk Advanced Guide: https://github.com/erew123/alltalk_tts/wiki/XTTS-Model-Finetuning-Guide-(Advanced-Version)
+
+---
+
+## 2. F5-TTS — Recommended Upgrade
+
+**Architecture:** Flow Matching + Diffusion Transformer (DiT). Non-autoregressive — iteratively denoises noise into speech. No sequential bottleneck.
+
+| Dimension | Rating | Notes |
+|-----------|--------|-------|
+| Zero-shot cloning quality | ★★★★★ | Best open-source, rivals ElevenLabs |
+| Accent/language transfer | ★★★★ | Multilingual, generalizes well |
+| Fine-tuning ease | ★★★ | Less community docs than XTTS-v2 (newer) |
+| GPU requirements | ★★★★ | ~12–16GB VRAM |
+| Active development | ★★★★★ | Very active 2024–2025 |
+
+**Why consider it:**
+- Consistently ranked #1 in open-source TTS quality benchmarks
+- Near real-time inference performance
+- Flow matching produces more natural prosody than autoregressive
+
+**Migration path from XTTS-v2:** Same dataset format (LJSpeech). Different training API. Check `huggingface.co/SWivid/F5-TTS`.
+
+---
+
+## 3. Chatterbox TTS (Resemble AI, 2025) — MIT Licensed
+
+**Architecture:** Not fully disclosed. Built-in neural watermarking (Perth). Emotion exaggeration control.
+
+| Dimension | Rating | Notes |
+|-----------|--------|-------|
+| Zero-shot cloning quality | ★★★★★ | Claims to beat ElevenLabs (63.75% preference in their evals) |
+| Accent/language transfer | ★★★★ | 23 languages (Chatterbox Multilingual) |
+| Fine-tuning ease | ★★ | Very new — no community fine-tuning guides yet |
+| GPU requirements | ★★★ | Unknown for fine-tuning |
+| Active development | ★★★★★ | MIT licensed, actively maintained |
+
+**Key feature:** Paralinguistic tags `[laugh]`, `[cough]`, `[sigh]` in Turbo model.
+**GitHub:** https://github.com/resemble-ai/chatterbox
+
+---
+
+## 4. StyleTTS2
+
+**Architecture:** Diffusion-based style modeling + adversarial training. Parallel synthesis (not autoregressive).
+
+| Dimension | Rating | Notes |
+|-----------|--------|-------|
+| Zero-shot cloning quality | ★★★★ | Excellent for English |
+| Accent/language transfer | ★★ | Primarily English — not designed for cross-lingual |
+| Fine-tuning ease | ★★ | No official GUI, needs H100-class hardware for full training |
+| GPU requirements | ★ | 16GB+ recommended; community reports H100 80GB for full training |
+
+**Verdict for this project:** Not recommended — too hard to fine-tune, limited French support.
+
+---
+
+## 5. OpenVoice v2 (MyShell AI)
+
+**Architecture:** Two-stage: base TTS + lightweight tone color converter. Speaker identity decoupled from language module.
+
+| Dimension | Rating | Notes |
+|-----------|--------|-------|
+| Zero-shot cloning quality | ★★★ | Lower ceiling, optimized for speed |
+| Accent/language transfer | ★★★★ | Decoupled speaker/language — good for accent transfer |
+| Fine-tuning ease | ★★★★ | Simple architecture |
+| GPU requirements | ★★★★★ | Runs on CPU; GPU is very fast even on low-end |
+
+**This was our original stack.** Replaced by XTTS-v2 for better voice preservation quality.
+**Still useful:** The decoupled architecture concept inspired our pitch correction post-processing.
+
+---
+
+## 6. ElevenLabs — What We Know
+
+ElevenLabs does **not** publish their architecture. Known facts from public sources:
+
+- **Models:** Multilingual v2, Turbo v2/v2.5, Flash v2/v2.5
+- **Flash v2.5:** ~75ms latency, 32 languages
+- **Voice cloning:** &quot;Mathematical representation&quot; of voice using transformer architectures with prosody modeling (deliberately vague in docs)
+- **Likely approach:** Hybrid autoregressive + flow-matching or diffusion (consistent with VALL-E, VoiceCraft contemporaries)
+- **Instant cloning:** Few seconds to 1 minute of audio
+- **Professional cloning:** Hours of curated audio
+
+**Key insight:** ElevenLabs is the quality benchmark to beat. Open-source equivalent in quality: **F5-TTS + fine-tuning**.
+
+---
+
+## Hardware Comparison: Your RTX 3060 vs GCP T4
+
+| Spec | RTX 3060 12GB (Local) | T4 16GB (GCP) | A100 40GB (GCP) |
+|------|----------------------|----------------|-----------------|
+| VRAM | 12GB | 16GB | 40GB |
+| FP16 TFLOPS | ~25 | ~65 | ~312 |
+| XTTS-v2 fine-tune | ✅ (batch_size=1, tight) | ✅ (batch_size=4, stable) | ✅ (batch_size=8+) |
+| Est. training time* | 2–4 hours | 3–5 hours | 30–60 min |
+| GCP cost | Free (local) | ~$1.50/hr → ~$5–8 total | ~$3.50/hr → ~$2–3 total |
+
+*30-min dataset, 100 epochs
+
+**Can you train on your local RTX 3060?** YES — but:
+- Use `batch_size=1`
+- Enable CUDA Sysmem Fallback (Windows driver setting)
+- Need 24GB+ system RAM
+- Risk of OOM errors — GCP T4 is more stable for production runs
+
+---
+
+## Recommended Training Strategy
+
+### Phase 1 (Now): XTTS-v2 Fine-Tuning on GCP T4
+- Record 30–40 minutes of voice using `transcript_to_read.txt` + extra content
+- Run training on GCP Vertex AI Workbench with T4
+- Cost: ~$5–8 total
+
+### Phase 2 (Future): F5-TTS Migration
+- Once XTTS-v2 results are validated, experiment with F5-TTS
+- Same dataset, better zero-shot quality
+- Larger fine-tuning community emerging in 2025
+
+### Phase 3 (Future): Chatterbox Exploration
+- MIT licensed, actively maintained, claims ElevenLabs-beating quality
+- Fine-tuning ecosystem will mature — monitor GitHub
+
+---
+
+*Last updated: March 2025 | Sources: Inferless, Resemble AI blog, ElevenLabs docs, Coqui docs, AllTalk wiki*</file><file path="docs/SETUP_GCP.md"># GCP Vertex AI Workbench Setup Guide
+
+## 1. Create a Workbench Instance
+
+In GCP Console → Vertex AI → Workbench → Create New Instance:
+
+| Setting | Recommended Value |
+|---------|------------------|
+| **Machine type** | n1-standard-8 (8 vCPU, 30GB RAM) |
+| **GPU** | NVIDIA T4 (16GB VRAM) — cheapest option that works |
+| **Boot disk** | 100GB SSD |
+| **Framework** | PyTorch 2.0+ (CUDA 12.x) |
+
+**Cost estimate**: ~$1.50/hr with T4. Training takes ~40 min = ~$1.00 total.
+
+For faster training:
+- V100 (16GB): ~$2.50/hr
+- A100 (40GB): ~$3.50/hr — overkill but fast
+
+## 2. Clone the Repo
+
+```bash
+# In Vertex AI terminal or notebook
+git clone &lt;your-repo-url&gt; french-accent-training
+cd french-accent-training
+```
+
+## 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+## 4. Upload Your Voice Recordings
+
+```bash
+# Option A: Upload via Vertex AI file browser (drag &amp; drop)
+# Place files in raw_recordings/
+
+# Option B: Upload from GCS bucket
+gsutil cp gs://your-bucket/recordings/*.wav raw_recordings/
+```
+
+## 5. Prepare Dataset
+
+```bash
+python scripts/prepare_dataset.py \
+    --input_dir raw_recordings/ \
+    --output_dir processed_data/ \
+    --language en \
+    --whisper_model large-v3
+```
+
+## 6. Train
+
+```bash
+python scripts/train_xtts.py \
+    --dataset_dir processed_data/ \
+    --output_dir checkpoints/ \
+    --epochs 50 \
+    --batch_size 4
+```
+
+## 7. Export &amp; Download
+
+```bash
+# Export best checkpoint
+python scripts/export_model.py \
+    --checkpoint_dir checkpoints/ \
+    --export_dir exported_model/
+
+# Download to your local machine (or push to GCS)
+gsutil cp -r exported_model/ gs://your-bucket/models/
+```
+
+## 8. Use in Your App
+
+Copy `exported_model/` to your local machine&apos;s
+`french-accent-voice-engine/` directory and update `MODEL_DIR` in `app.py`.</file><file path="docs/TRAINING_GUIDE.md"># Training Guide
+
+## Overview
+
+This repo fine-tunes XTTS-v2 on YOUR voice so the French accent output
+sounds like you, not a generic speaker.
+
+## Pipeline
+
+```
+Record voice (transcript_to_read.txt)
+        │
+        ▼
+raw_recordings/*.wav
+        │
+        ▼
+prepare_dataset.py  →  Segment + Transcribe (Whisper)
+        │
+        ▼
+processed_data/
+├── metadata.csv
+├── wavs/segment_0001.wav ...
+        │
+        ▼
+train_xtts.py  →  Fine-tune XTTS-v2 GPT decoder
+        │
+        ▼
+checkpoints/best_model.pth
+        │
+        ▼
+export_model.py  →  Package for deployment
+        │
+        ▼
+exported_model/  →  Drop into french-accent-voice-engine app
+```
+
+## Step-by-Step
+
+### 1. Prepare Dataset
+```bash
+python scripts/prepare_dataset.py \
+    --input_dir raw_recordings/ \
+    --output_dir processed_data/ \
+    --language en \
+    --whisper_model large-v3
+```
+
+Output: `processed_data/metadata.csv` + `processed_data/wavs/*.wav`
+
+### 2. Train
+```bash
+python scripts/train_xtts.py \
+    --dataset_dir processed_data/ \
+    --output_dir checkpoints/ \
+    --epochs 50 \
+    --batch_size 4 \
+    --lr 5e-6
+```
+
+### 3. Monitor Training
+
+Watch for:
+- **Loss decreasing** over epochs (good)
+- **Loss plateauing** for 10+ epochs (stop training)
+- **Loss increasing** (overfitting — use the checkpoint before it started rising)
+
+### 4. Export
+```bash
+python scripts/export_model.py \
+    --checkpoint_dir checkpoints/ \
+    --export_dir exported_model/
+```
+
+## Hyperparameter Guide
+
+| Parameter | Default | Low VRAM | High Quality |
+|-----------|---------|----------|-------------|
+| epochs | 50 | 20 | 100 |
+| batch_size | 4 | 2 | 8 |
+| lr | 5e-6 | 5e-6 | 3e-6 |
+| freeze_encoder | Yes | Yes | No (needs 24GB+) |
+
+## How Much Data?
+
+| Duration | Expected Quality | Speaker Similarity |
+|----------|-----------------|-------------------|
+| 2-3 min | Noticeable improvement | ~0.65 |
+| 5-10 min | Good voice match | ~0.72 |
+| 15-30 min | Very close match | ~0.78 |
+| 1-2 hours | Near-perfect | ~0.85+ |
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| CUDA OOM | Reduce batch_size to 2, use --freeze_encoder |
+| Loss not decreasing | Check dataset quality, try lower lr (1e-6) |
+| Output sounds robotic | Train more epochs, use more data |
+| Output sounds like a different person | Use more reference audio, lower temperature at inference |
+| Training too slow | Use a bigger GPU (A100), increase batch_size |</file><file path="scripts/export_model.py">&quot;&quot;&quot;
+Export Fine-Tuned XTTS-v2 Model
+================================
+Packages the best checkpoint into a portable model directory
+that can be dropped into the French Accent Voice Engine app.
+
+Usage:
+    python scripts/export_model.py \
+        --checkpoint_dir checkpoints/ \
+        --export_dir exported_model/
+&quot;&quot;&quot;
+
+import os
+import sys
+import shutil
+import argparse
+import json
+import torch
+from pathlib import Path
+
+
+def find_best_checkpoint(checkpoint_dir):
+    &quot;&quot;&quot;Find the best (or latest) checkpoint in the training output.&quot;&quot;&quot;
+    ckpt_dir = Path(checkpoint_dir)
+
+    # Look for best_model.pth first
+    best = ckpt_dir / &quot;best_model.pth&quot;
+    if best.exists():
+        return str(best)
+
+    # Look in run subdirectories
+    for run_dir in sorted(ckpt_dir.glob(&quot;**/best_model.pth&quot;)):
+        return str(run_dir)
+
+    # Fall back to latest checkpoint
+    checkpoints = sorted(ckpt_dir.glob(&quot;**/*.pth&quot;), key=os.path.getmtime)
+    if checkpoints:
+        return str(checkpoints[-1])
+
+    return None
+
+
+def export(args):
+    &quot;&quot;&quot;Export the fine-tuned model.&quot;&quot;&quot;
+    print(&quot;=&quot; * 60)
+    print(&quot;Exporting Fine-Tuned XTTS-v2 Model&quot;)
+    print(&quot;=&quot; * 60)
+
+    # Find checkpoint
+    ckpt_path = find_best_checkpoint(args.checkpoint_dir)
+    if not ckpt_path:
+        print(f&quot;ERROR: No checkpoints found in {args.checkpoint_dir}&quot;)
+        sys.exit(1)
+
+    print(f&quot;Best checkpoint: {ckpt_path}&quot;)
+
+    # Create export directory
+    os.makedirs(args.export_dir, exist_ok=True)
+
+    # Copy checkpoint
+    dest_ckpt = os.path.join(args.export_dir, &quot;model.pth&quot;)
+    shutil.copy2(ckpt_path, dest_ckpt)
+    print(f&quot;Copied checkpoint to {dest_ckpt}&quot;)
+
+    # Copy config if exists
+    config_candidates = [
+        os.path.join(os.path.dirname(ckpt_path), &quot;config.json&quot;),
+        os.path.join(args.checkpoint_dir, &quot;config.json&quot;),
+    ]
+    for cfg in config_candidates:
+        if os.path.exists(cfg):
+            shutil.copy2(cfg, os.path.join(args.export_dir, &quot;config.json&quot;))
+            print(f&quot;Copied config.json&quot;)
+            break
+
+    # Write export metadata
+    metadata = {
+        &quot;source_checkpoint&quot;: ckpt_path,
+        &quot;model_type&quot;: &quot;xtts_v2_finetuned&quot;,
+        &quot;description&quot;: &quot;XTTS-v2 fine-tuned on Yashu&apos;s voice for French accent generation&quot;,
+        &quot;usage&quot;: &quot;Drop this directory into french-accent-voice-engine/ and update MODEL_DIR in app.py&quot;,
+    }
+    with open(os.path.join(args.export_dir, &quot;export_info.json&quot;), &quot;w&quot;) as f:
+        json.dump(metadata, f, indent=2)
+
+    # Report size
+    total_size = sum(
+        os.path.getsize(os.path.join(args.export_dir, f))
+        for f in os.listdir(args.export_dir)
+    )
+    print(f&quot;\nExported model: {total_size / 1e9:.2f} GB&quot;)
+    print(f&quot;Location: {os.path.abspath(args.export_dir)}&quot;)
+    print(f&quot;\nTo use in your app:&quot;)
+    print(f&quot;  1. Copy {args.export_dir} to your french-accent-voice-engine/ machine&quot;)
+    print(f&quot;  2. Update MODEL_DIR in app.py to point to it&quot;)
+    print(f&quot;  3. Restart the app&quot;)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=&quot;Export fine-tuned XTTS-v2 model&quot;)
+    parser.add_argument(&quot;--checkpoint_dir&quot;, type=str, default=&quot;checkpoints&quot;,
+                        help=&quot;Directory with training checkpoints&quot;)
+    parser.add_argument(&quot;--export_dir&quot;, type=str, default=&quot;exported_model&quot;,
+                        help=&quot;Directory to export the model to&quot;)
+    args = parser.parse_args()
+    export(args)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</file><file path="scripts/prepare_dataset.py">&quot;&quot;&quot;
+Dataset Preparation Script for XTTS-v2 Fine-Tuning
+===================================================
+Takes raw voice recordings, segments them, transcribes with Whisper,
+and outputs LJSpeech-format dataset ready for training.
+
+Usage:
+    python scripts/prepare_dataset.py \
+        --input_dir raw_recordings/ \
+        --output_dir processed_data/ \
+        --language en \
+        --whisper_model large-v3
+&quot;&quot;&quot;
+
+import os
+import sys
+import argparse
+import csv
+import json
+import numpy as np
+import soundfile as sf
+import librosa
+from pathlib import Path
+from tqdm import tqdm
+
+
+def load_and_preprocess(audio_path, target_sr=22050):
+    &quot;&quot;&quot;Load audio, convert to mono, resample, normalize.&quot;&quot;&quot;
+    audio, sr = librosa.load(audio_path, sr=target_sr, mono=True)
+
+    # Normalize volume
+    peak = np.abs(audio).max()
+    if peak &gt; 0:
+        audio = audio / peak * 0.85
+
+    return audio, target_sr
+
+
+def segment_audio(audio, sr, min_duration=2.0, max_duration=10.0, silence_thresh_db=25):
+    &quot;&quot;&quot;Split audio into segments based on silence detection.&quot;&quot;&quot;
+    # Find non-silent intervals
+    intervals = librosa.effects.split(audio, top_db=silence_thresh_db)
+
+    segments = []
+    current_segment = np.array([], dtype=np.float32)
+    current_start = 0
+
+    for start, end in intervals:
+        chunk = audio[start:end]
+        chunk_duration = len(chunk) / sr
+
+        if len(current_segment) == 0:
+            current_start = start
+
+        # If adding this chunk would exceed max, save current and start new
+        current_duration = len(current_segment) / sr
+        if current_duration + chunk_duration &gt; max_duration and current_duration &gt;= min_duration:
+            segments.append((current_segment, current_start))
+            current_segment = chunk
+            current_start = start
+        else:
+            # Add small silence between chunks for natural feel
+            if len(current_segment) &gt; 0:
+                silence = np.zeros(int(0.15 * sr), dtype=np.float32)
+                current_segment = np.concatenate([current_segment, silence, chunk])
+            else:
+                current_segment = chunk
+
+    # Don&apos;t forget the last segment
+    if len(current_segment) / sr &gt;= min_duration:
+        segments.append((current_segment, current_start))
+
+    return segments
+
+
+def transcribe_segments(segments, sr, language=&quot;en&quot;, whisper_model_name=&quot;large-v3&quot;):
+    &quot;&quot;&quot;Transcribe audio segments using Whisper.&quot;&quot;&quot;
+    import whisper
+    import tempfile
+
+    print(f&quot;Loading Whisper model: {whisper_model_name}...&quot;)
+    model = whisper.load_model(whisper_model_name)
+
+    transcriptions = []
+    for i, (segment_audio, _) in enumerate(tqdm(segments, desc=&quot;Transcribing&quot;)):
+        # Write segment to temp file for Whisper
+        with tempfile.NamedTemporaryFile(suffix=&quot;.wav&quot;, delete=False) as tmp:
+            sf.write(tmp.name, segment_audio, sr)
+            result = model.transcribe(tmp.name, language=language)
+            text = result[&quot;text&quot;].strip()
+            transcriptions.append(text)
+            os.unlink(tmp.name)
+
+    return transcriptions
+
+
+def save_ljspeech_format(segments, transcriptions, sr, output_dir):
+    &quot;&quot;&quot;Save dataset in LJSpeech format.&quot;&quot;&quot;
+    wavs_dir = os.path.join(output_dir, &quot;wavs&quot;)
+    os.makedirs(wavs_dir, exist_ok=True)
+
+    metadata_rows = []
+
+    for i, ((segment_audio, _), text) in enumerate(zip(segments, transcriptions)):
+        if not text:  # Skip empty transcriptions
+            continue
+
+        filename = f&quot;segment_{i:04d}&quot;
+        wav_path = os.path.join(wavs_dir, f&quot;{filename}.wav&quot;)
+        sf.write(wav_path, segment_audio, sr)
+
+        metadata_rows.append({
+            &quot;filename&quot;: filename,
+            &quot;text&quot;: text,
+            &quot;duration&quot;: len(segment_audio) / sr,
+        })
+
+    # Write metadata CSV
+    metadata_path = os.path.join(output_dir, &quot;metadata.csv&quot;)
+    with open(metadata_path, &quot;w&quot;, newline=&quot;&quot;, encoding=&quot;utf-8&quot;) as f:
+        for row in metadata_rows:
+            f.write(f&quot;{row[&apos;filename&apos;]}|{row[&apos;text&apos;]}|{row[&apos;text&apos;]}\n&quot;)
+
+    # Write dataset info
+    total_duration = sum(r[&quot;duration&quot;] for r in metadata_rows)
+    info = {
+        &quot;total_segments&quot;: len(metadata_rows),
+        &quot;total_duration_seconds&quot;: round(total_duration, 1),
+        &quot;total_duration_minutes&quot;: round(total_duration / 60, 1),
+        &quot;avg_segment_duration&quot;: round(total_duration / max(len(metadata_rows), 1), 1),
+        &quot;sample_rate&quot;: sr,
+    }
+    info_path = os.path.join(output_dir, &quot;dataset_info.json&quot;)
+    with open(info_path, &quot;w&quot;) as f:
+        json.dump(info, f, indent=2)
+
+    return info
+
+
+def main():
+    parser = argparse.ArgumentParser(description=&quot;Prepare voice dataset for XTTS-v2 fine-tuning&quot;)
+    parser.add_argument(&quot;--input_dir&quot;, type=str, default=&quot;raw_recordings&quot;,
+                        help=&quot;Directory containing raw voice recordings (WAV/MP3/FLAC)&quot;)
+    parser.add_argument(&quot;--output_dir&quot;, type=str, default=&quot;processed_data&quot;,
+                        help=&quot;Output directory for processed dataset&quot;)
+    parser.add_argument(&quot;--language&quot;, type=str, default=&quot;en&quot;,
+                        help=&quot;Language code for Whisper transcription&quot;)
+    parser.add_argument(&quot;--whisper_model&quot;, type=str, default=&quot;large-v3&quot;,
+                        help=&quot;Whisper model size (tiny/base/small/medium/large-v3)&quot;)
+    parser.add_argument(&quot;--min_segment&quot;, type=float, default=2.0,
+                        help=&quot;Minimum segment duration in seconds&quot;)
+    parser.add_argument(&quot;--max_segment&quot;, type=float, default=10.0,
+                        help=&quot;Maximum segment duration in seconds&quot;)
+    parser.add_argument(&quot;--target_sr&quot;, type=int, default=22050,
+                        help=&quot;Target sample rate&quot;)
+    args = parser.parse_args()
+
+    # Find all audio files
+    input_dir = Path(args.input_dir)
+    audio_files = sorted(
+        list(input_dir.glob(&quot;*.wav&quot;)) +
+        list(input_dir.glob(&quot;*.mp3&quot;)) +
+        list(input_dir.glob(&quot;*.flac&quot;)) +
+        list(input_dir.glob(&quot;*.m4a&quot;))
+    )
+
+    if not audio_files:
+        print(f&quot;No audio files found in {args.input_dir}&quot;)
+        print(&quot;Supported formats: WAV, MP3, FLAC, M4A&quot;)
+        sys.exit(1)
+
+    print(f&quot;Found {len(audio_files)} audio file(s)&quot;)
+
+    # Process each file
+    all_segments = []
+    for audio_file in audio_files:
+        print(f&quot;\nProcessing: {audio_file.name}&quot;)
+        audio, sr = load_and_preprocess(str(audio_file), args.target_sr)
+        duration = len(audio) / sr
+        print(f&quot;  Duration: {duration:.1f}s&quot;)
+
+        segments = segment_audio(audio, sr, args.min_segment, args.max_segment)
+        print(f&quot;  Segments: {len(segments)}&quot;)
+        all_segments.extend(segments)
+
+    print(f&quot;\nTotal segments: {len(all_segments)}&quot;)
+
+    # Transcribe
+    transcriptions = transcribe_segments(
+        all_segments, args.target_sr, args.language, args.whisper_model
+    )
+
+    # Save
+    os.makedirs(args.output_dir, exist_ok=True)
+    info = save_ljspeech_format(all_segments, transcriptions, args.target_sr, args.output_dir)
+
+    print(f&quot;\nDataset saved to: {args.output_dir}&quot;)
+    print(f&quot;  Segments: {info[&apos;total_segments&apos;]}&quot;)
+    print(f&quot;  Duration: {info[&apos;total_duration_minutes&apos;]} minutes&quot;)
+    print(f&quot;  Avg segment: {info[&apos;avg_segment_duration&apos;]}s&quot;)
+    print(f&quot;\nReady for training! Next step:&quot;)
+    print(f&quot;  python scripts/train_xtts.py --dataset_dir {args.output_dir}&quot;)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</file><file path="scripts/train_xtts.py">&quot;&quot;&quot;
+XTTS-v2 Fine-Tuning Script for GCP Vertex AI Workbench
+======================================================
+Fine-tunes XTTS-v2 on your voice dataset to create a personalized model.
+
+Usage:
+    python scripts/train_xtts.py \
+        --dataset_dir processed_data/ \
+        --output_dir checkpoints/ \
+        --epochs 50 \
+        --batch_size 4 \
+        --lr 5e-6
+
+Prerequisites:
+    - GPU with 12GB+ VRAM (T4, V100, A100 all work)
+    - Dataset prepared via prepare_dataset.py
+&quot;&quot;&quot;
+
+import os
+import sys
+import argparse
+import json
+import torch
+from pathlib import Path
+
+# Add TTS to path
+from TTS.tts.configs.xtts_config import XttsConfig
+from TTS.tts.models.xtts import Xtts
+from TTS.config.shared_configs import BaseDatasetConfig
+from TTS.tts.datasets import load_tts_samples
+
+
+def check_gpu():
+    &quot;&quot;&quot;Verify GPU is available and report specs.&quot;&quot;&quot;
+    if not torch.cuda.is_available():
+        print(&quot;WARNING: No CUDA GPU detected. Training will be extremely slow on CPU.&quot;)
+        print(&quot;On Vertex AI Workbench, ensure you selected a GPU instance.&quot;)
+        return &quot;cpu&quot;
+
+    gpu_name = torch.cuda.get_device_name(0)
+    vram_gb = torch.cuda.get_device_properties(0).total_mem / 1e9
+    print(f&quot;GPU: {gpu_name} ({vram_gb:.1f} GB VRAM)&quot;)
+
+    if vram_gb &lt; 10:
+        print(&quot;WARNING: Less than 10GB VRAM. Reducing batch size to 2.&quot;)
+        return &quot;low_vram&quot;
+    return &quot;ok&quot;
+
+
+def validate_dataset(dataset_dir):
+    &quot;&quot;&quot;Check dataset is properly formatted.&quot;&quot;&quot;
+    metadata_path = os.path.join(dataset_dir, &quot;metadata.csv&quot;)
+    wavs_dir = os.path.join(dataset_dir, &quot;wavs&quot;)
+    info_path = os.path.join(dataset_dir, &quot;dataset_info.json&quot;)
+
+    if not os.path.exists(metadata_path):
+        print(f&quot;ERROR: metadata.csv not found in {dataset_dir}&quot;)
+        print(&quot;Run prepare_dataset.py first.&quot;)
+        sys.exit(1)
+
+    if not os.path.isdir(wavs_dir):
+        print(f&quot;ERROR: wavs/ directory not found in {dataset_dir}&quot;)
+        sys.exit(1)
+
+    # Count entries
+    with open(metadata_path, &quot;r&quot;, encoding=&quot;utf-8&quot;) as f:
+        lines = [l.strip() for l in f if l.strip()]
+
+    wav_count = len(list(Path(wavs_dir).glob(&quot;*.wav&quot;)))
+
+    if os.path.exists(info_path):
+        with open(info_path) as f:
+            info = json.load(f)
+        print(f&quot;Dataset: {info[&apos;total_segments&apos;]} segments, {info[&apos;total_duration_minutes&apos;]} minutes&quot;)
+    else:
+        print(f&quot;Dataset: {len(lines)} entries, {wav_count} wav files&quot;)
+
+    if len(lines) &lt; 5:
+        print(&quot;WARNING: Very few training samples. Results may be poor.&quot;)
+        print(&quot;Recommended: 50+ segments (5+ minutes of audio)&quot;)
+
+    return len(lines)
+
+
+def create_train_eval_split(dataset_dir, eval_ratio=0.1):
+    &quot;&quot;&quot;Split metadata.csv into train and eval sets.&quot;&quot;&quot;
+    metadata_path = os.path.join(dataset_dir, &quot;metadata.csv&quot;)
+
+    with open(metadata_path, &quot;r&quot;, encoding=&quot;utf-8&quot;) as f:
+        lines = [l.strip() for l in f if l.strip()]
+
+    # Shuffle deterministically
+    import random
+    random.seed(42)
+    random.shuffle(lines)
+
+    split_idx = max(1, int(len(lines) * (1 - eval_ratio)))
+    train_lines = lines[:split_idx]
+    eval_lines = lines[split_idx:]
+
+    train_path = os.path.join(dataset_dir, &quot;metadata_train.csv&quot;)
+    eval_path = os.path.join(dataset_dir, &quot;metadata_eval.csv&quot;)
+
+    with open(train_path, &quot;w&quot;, encoding=&quot;utf-8&quot;) as f:
+        f.write(&quot;\n&quot;.join(train_lines) + &quot;\n&quot;)
+
+    with open(eval_path, &quot;w&quot;, encoding=&quot;utf-8&quot;) as f:
+        f.write(&quot;\n&quot;.join(eval_lines) + &quot;\n&quot;)
+
+    print(f&quot;Split: {len(train_lines)} train, {len(eval_lines)} eval&quot;)
+    return train_path, eval_path
+
+
+def train(args):
+    &quot;&quot;&quot;Main training loop.&quot;&quot;&quot;
+    print(&quot;=&quot; * 60)
+    print(&quot;XTTS-v2 Fine-Tuning&quot;)
+    print(&quot;=&quot; * 60)
+
+    # Check GPU
+    gpu_status = check_gpu()
+    if gpu_status == &quot;low_vram&quot;:
+        args.batch_size = min(args.batch_size, 2)
+        print(f&quot;Adjusted batch_size to {args.batch_size}&quot;)
+
+    device = &quot;cuda&quot; if torch.cuda.is_available() else &quot;cpu&quot;
+
+    # Validate dataset
+    num_samples = validate_dataset(args.dataset_dir)
+
+    # Create train/eval split
+    train_csv, eval_csv = create_train_eval_split(args.dataset_dir)
+
+    # Download or locate base model
+    model_path = args.base_model
+    if not model_path:
+        print(&quot;\nDownloading XTTS-v2 base model...&quot;)
+        from TTS.utils.manage import ModelManager
+        manager = ModelManager()
+        model_path, _, _ = manager.download_model(&quot;tts_models/multilingual/multi-dataset/xtts_v2&quot;)
+        print(f&quot;Base model at: {model_path}&quot;)
+
+    # Load config
+    config = XttsConfig()
+    config_path = os.path.join(model_path, &quot;config.json&quot;)
+    config.load_json(config_path)
+
+    # Override training params
+    config.batch_size = args.batch_size
+    config.eval_batch_size = max(1, args.batch_size // 2)
+    config.num_loader_workers = 2
+    config.num_eval_loader_workers = 1
+    config.run_name = &quot;xtts_finetune_yashu&quot;
+    config.project_name = &quot;french_accent_voice&quot;
+    config.output_path = args.output_dir
+    config.epochs = args.epochs
+
+    # Training hyperparameters
+    config.lr = args.lr
+    config.optimizer = &quot;AdamW&quot;
+    config.optimizer_params = {&quot;betas&quot;: [0.9, 0.96], &quot;weight_decay&quot;: 0.01}
+    config.lr_scheduler = &quot;StepLR&quot;
+    config.lr_scheduler_params = {&quot;step_size&quot;: 50, &quot;gamma&quot;: 0.5}
+
+    # Dataset config
+    config.datasets = [
+        BaseDatasetConfig(
+            formatter=&quot;ljspeech&quot;,
+            meta_file_train=os.path.abspath(train_csv),
+            meta_file_val=os.path.abspath(eval_csv),
+            path=os.path.abspath(os.path.join(args.dataset_dir)),
+            language=args.language,
+        )
+    ]
+
+    # Load model
+    print(&quot;\nLoading XTTS-v2 base model for fine-tuning...&quot;)
+    model = Xtts.init_from_config(config)
+    model.load_checkpoint(config, checkpoint_dir=model_path, eval=False)
+
+    # Freeze everything except the GPT layers (LoRA-style efficient fine-tuning)
+    if args.freeze_encoder:
+        print(&quot;Freezing encoder layers (training GPT decoder only)...&quot;)
+        for name, param in model.named_parameters():
+            if &quot;gpt&quot; not in name.lower():
+                param.requires_grad = False
+
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
+        total = sum(p.numel() for p in model.parameters())
+        print(f&quot;Trainable: {trainable:,} / {total:,} params ({100*trainable/total:.1f}%)&quot;)
+
+    # Start training
+    print(f&quot;\nStarting training:&quot;)
+    print(f&quot;  Epochs: {args.epochs}&quot;)
+    print(f&quot;  Batch size: {args.batch_size}&quot;)
+    print(f&quot;  Learning rate: {args.lr}&quot;)
+    print(f&quot;  Language: {args.language}&quot;)
+    print(f&quot;  Output: {args.output_dir}&quot;)
+    print(f&quot;  Device: {device}&quot;)
+    print()
+
+    from TTS.trainer import Trainer, TrainerArgs
+
+    trainer_args = TrainerArgs(
+        restore_path=None,
+        skip_train_epoch=False,
+        start_with_eval=True,
+    )
+
+    trainer = Trainer(
+        trainer_args,
+        config,
+        output_path=args.output_dir,
+        model=model,
+        train_samples=load_tts_samples(config.datasets[0], eval_split=False),
+        eval_samples=load_tts_samples(config.datasets[0], eval_split=True),
+    )
+
+    trainer.fit()
+    print(&quot;\nTraining complete!&quot;)
+    print(f&quot;Checkpoints saved to: {args.output_dir}&quot;)
+    print(f&quot;\nNext step: Export the best checkpoint:&quot;)
+    print(f&quot;  python scripts/export_model.py --checkpoint_dir {args.output_dir}&quot;)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=&quot;Fine-tune XTTS-v2 on your voice&quot;)
+    parser.add_argument(&quot;--dataset_dir&quot;, type=str, default=&quot;processed_data&quot;,
+                        help=&quot;Directory with prepared dataset (from prepare_dataset.py)&quot;)
+    parser.add_argument(&quot;--output_dir&quot;, type=str, default=&quot;checkpoints&quot;,
+                        help=&quot;Directory to save training checkpoints&quot;)
+    parser.add_argument(&quot;--base_model&quot;, type=str, default=None,
+                        help=&quot;Path to base XTTS-v2 model (auto-downloads if not set)&quot;)
+    parser.add_argument(&quot;--epochs&quot;, type=int, default=50,
+                        help=&quot;Number of training epochs (20-100)&quot;)
+    parser.add_argument(&quot;--batch_size&quot;, type=int, default=4,
+                        help=&quot;Batch size (4 for 16GB VRAM, 8 for 24GB+)&quot;)
+    parser.add_argument(&quot;--lr&quot;, type=float, default=5e-6,
+                        help=&quot;Learning rate (5e-6 recommended)&quot;)
+    parser.add_argument(&quot;--language&quot;, type=str, default=&quot;en&quot;,
+                        help=&quot;Language code (en, fr, etc.)&quot;)
+    parser.add_argument(&quot;--freeze_encoder&quot;, action=&quot;store_true&quot;, default=True,
+                        help=&quot;Freeze encoder, only train GPT decoder (faster, less VRAM)&quot;)
+    parser.add_argument(&quot;--no_freeze&quot;, action=&quot;store_true&quot;,
+                        help=&quot;Train all parameters (needs more VRAM)&quot;)
+    args = parser.parse_args()
+
+    if args.no_freeze:
+        args.freeze_encoder = False
+
+    os.makedirs(args.output_dir, exist_ok=True)
+    train(args)
+
+
+if __name__ == &quot;__main__&quot;:
+    main()</file></files></repomix>
